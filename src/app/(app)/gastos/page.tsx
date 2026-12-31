@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatClp, formatDate, REPORT_STATUS_CONFIG } from "@/lib/format";
 import { deleteExpense, submitReport, reopenReportAction, switchReportTypeAction } from "./actions";
 import { EditExpenseModal } from "./edit-expense-modal";
-import { Plus, Receipt, AlertCircle, CheckCircle2, FileText, Trash2, Send, Clock, Building2, User, RotateCcw, Wallet } from "lucide-react";
+import { Plus, FileSpreadsheet, Receipt, AlertCircle, CheckCircle2, FileText, Trash2, Send, Clock, Building2, User, RotateCcw, Wallet } from "lucide-react";
 import Link from "next/link";
 import { getSignedFileUrl } from "@/lib/supabase/storage";
 import { getUserAuthorizedCompanies } from "@/lib/companies";
@@ -89,6 +89,14 @@ export default async function GastosPage({
               : "Registra tus gastos con boletas/facturas y envíalos a revisión para su aprobación."}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link
+          href="/gastos/importar"
+          className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:bg-muted active:scale-95"
+        >
+          <FileSpreadsheet size={18} />
+          Importar Excel
+        </Link>
         <Link
           href="/gastos/nuevo"
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-brand-600 active:scale-95"
@@ -96,6 +104,7 @@ export default async function GastosPage({
           <Plus size={18} strokeWidth={2.5} />
           Registrar Gasto
         </Link>
+        </div>
       </div>
 
       {/* Selector de Vista para Gerencia */}
