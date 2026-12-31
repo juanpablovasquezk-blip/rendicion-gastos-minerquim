@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Upload, Wallet } from "lucide-react";
 import { formatClp, formatDate } from "@/lib/format";
 import { parseExpenseFile, type ParsedExpenseRow } from "@/lib/spreadsheet-import";
 import { importExpensesAction } from "./actions";
@@ -11,7 +11,7 @@ type Company = { id: string; name: string; rut?: string | null };
 type Department = { id: string; name: string; code: string };
 type Category = { id: string; name: string };
 type ReceiptType = { id: string; name: string; code: string; requires_receipt: boolean };
-type ActiveFund = { id: string; purpose: string; current_balance: number };
+type ActiveFund = { id: string; purpose: string; current_balance: number; initial_amount: number; spent_amount: number };
 
 const selectCls =
   "w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium outline-none focus:border-primary focus:ring-2 focus:ring-brand-200";
@@ -42,7 +42,6 @@ export function ImportForm({
   const [reportType, setReportType] = useState<"reimbursement" | "fund_rendition">(
     activeFunds.length > 0 ? "fund_rendition" : "reimbursement"
   );
-  const [fundId, setFundId] = useState(activeFunds[0]?.id ?? "");
   const [companyId, setCompanyId] = useState(companies.length === 1 ? companies[0].id : "");
   const [departmentId, setDepartmentId] = useState("");
   const [categoryId, setCategoryId] = useState(
@@ -54,6 +53,11 @@ export function ImportForm({
   const selectedRows = useMemo(() => rows.filter((_, i) => selected.has(i)), [rows, selected]);
   const total = selectedRows.reduce((s, r) => s + r.total_amount, 0);
   const receiptType = receiptTypes.find((r) => r.id === receiptTypeId);
+  const fmt = (n: number) => `$${new Intl.NumberFormat("es-CL").format(n)}`;
+  const poolDelivered = activeFunds.reduce((s, f) => s + f.initial_amount, 0);
+  const poolSpent = activeFunds.reduce((s, f) => s + f.spent_amount, 0);
+  const poolAvailable = poolDelivered - poolSpent;
+  const poolAfter = poolAvailable - total;
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -105,7 +109,7 @@ export function ImportForm({
     try {
       const r = await importExpensesAction({
         report_type: reportType,
-        fund_id: reportType === "fund_rendition" ? fundId : null,
+        fund_id: reportType === "fund_rendition" ? activeFunds[0]?.id ?? null : null,
         company_id: companyId,
         department_id: departmentId,
         category_id: categoryId,
@@ -157,31 +161,84 @@ export function ImportForm({
         )}
       </div>
 
+      {/* Modalidad: igual que en Registrar Gasto */}
+      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <label className="mb-3 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Modalidad del Gasto
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setReportType("reimbursement")}
+            className={`rounded-xl border p-3.5 text-left text-sm font-semibold transition ${
+              reportType === "reimbursement"
+                ? "border-primary bg-brand-50/50 text-primary ring-2 ring-primary/20 dark:bg-brand-950/30"
+                : "border-border bg-background text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span className="block font-bold">1. Reembolso Posterior</span>
+            <span className="text-xs font-normal opacity-80">Pagado con dinero personal</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setReportType("fund_rendition")}
+            disabled={activeFunds.length === 0}
+            className={`rounded-xl border p-3.5 text-left text-sm font-semibold transition disabled:opacity-40 ${
+              reportType === "fund_rendition"
+                ? "border-primary bg-brand-50/50 text-primary ring-2 ring-primary/20 dark:bg-brand-950/30"
+                : "border-border bg-background text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span className="block font-bold">2. Fondo por Rendir</span>
+            <span className="text-xs font-normal opacity-80">
+              {activeFunds.length > 0 ? `Bolsa: ${fmt(poolAvailable)} disp.` : "No tienes fondos activos"}
+            </span>
+          </button>
+        </div>
+
+        {reportType === "fund_rendition" && activeFunds.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent p-4 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
+                  <Wallet size={20} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-foreground">Bolsa Única de Fondos de Empresa</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Los gastos importados se descuentan del dinero depositado en tus fondos.
+                  </p>
+                </div>
+              </div>
+              <div className="text-left sm:text-right">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Saldo Disponible en Bolsa
+                </span>
+                <span className="text-xl font-black text-foreground">{fmt(poolAvailable)}</span>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-xs text-muted-foreground">
+              <span>Total recibido en fondos: <strong className="text-foreground">{fmt(poolDelivered)}</strong></span>
+              <span>Gastos registrados en curso: <strong className="text-foreground">{fmt(poolSpent)}</strong></span>
+              {selectedRows.length > 0 && (
+                <span>Saldo tras importar: <strong className={poolAfter < 0 ? "text-rose-600" : "text-foreground"}>{poolAfter < 0 ? `-${fmt(-poolAfter)}` : fmt(poolAfter)}</strong></span>
+              )}
+            </div>
+            {selectedRows.length > 0 && poolAfter < 0 && (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <AlertTriangle size={16} className="shrink-0" />
+                Los gastos seleccionados ({fmt(total)}) superan el saldo de la bolsa en {fmt(-poolAfter)}. Se registrarán igual y, al
+                cerrar el fondo, la diferencia se generará como reembolso a tu favor.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 2. Clasificación */}
       <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <h2 className="mb-3 text-sm font-bold">2. Clasificación (se aplica a todos los gastos)</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className={labelCls}>Modalidad</span>
-            <select value={reportType} onChange={(e) => setReportType(e.target.value as typeof reportType)} className={selectCls}>
-              <option value="reimbursement">Reembolso (gasté de mi bolsillo)</option>
-              <option value="fund_rendition" disabled={activeFunds.length === 0}>
-                Rendición de fondo asignado{activeFunds.length === 0 ? " (sin fondos activos)" : ""}
-              </option>
-            </select>
-          </label>
-          {reportType === "fund_rendition" && (
-            <label className="block">
-              <span className={labelCls}>Fondo</span>
-              <select value={fundId} onChange={(e) => setFundId(e.target.value)} className={selectCls}>
-                {activeFunds.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.purpose} — saldo {formatClp(f.current_balance)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <label className="block">
             <span className={labelCls}>Empresa Compradora</span>
             <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectCls}>

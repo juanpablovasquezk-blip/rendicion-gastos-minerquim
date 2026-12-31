@@ -17,11 +17,34 @@ export default async function ImportarGastosPage() {
       sb.from("receipt_types").select("id, name, code, requires_receipt").eq("is_active", true).order("name"),
       sb
         .from("cash_advances")
-        .select("id, purpose, current_balance")
+        .select("id, purpose, initial_amount, current_balance, expense_reports(id, status, expenses(id, total_amount, status))")
         .eq("user_id", profile.id)
         .eq("status", "active")
         .order("created_at", { ascending: false }),
     ]);
+
+  // Mismo cálculo que "Registrar Gasto": saldo = depositado − gastos registrados (incluye borradores)
+  type FundRow = {
+    id: string;
+    purpose: string;
+    initial_amount: number | null;
+    current_balance: number | null;
+    expense_reports: { expenses: { total_amount: number; status: string }[] | null }[] | null;
+  };
+  const computedFunds = ((activeFunds || []) as unknown as FundRow[]).map((f) => {
+    const initial = Number(f.initial_amount || 0);
+    const spent = (f.expense_reports || [])
+      .flatMap((r) => r.expenses || [])
+      .filter((e) => e.status !== "rejected")
+      .reduce((sum, e) => sum + Number(e.total_amount || 0), 0);
+    return {
+      id: f.id as string,
+      purpose: f.purpose as string,
+      initial_amount: initial,
+      spent_amount: spent,
+      current_balance: initial > 0 ? initial - spent : Number(f.current_balance || 0),
+    };
+  });
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
@@ -45,11 +68,7 @@ export default async function ImportarGastosPage() {
         departments={departments ?? []}
         categories={categories ?? []}
         receiptTypes={receiptTypes ?? []}
-        activeFunds={(activeFunds ?? []).map((f) => ({
-          id: f.id,
-          purpose: f.purpose,
-          current_balance: Number(f.current_balance || 0),
-        }))}
+        activeFunds={computedFunds}
       />
     </section>
   );
