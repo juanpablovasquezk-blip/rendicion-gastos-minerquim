@@ -132,6 +132,7 @@ export default async function FondosPage({
 
     return {
       ...fund,
+      pool_count: fund.status === "active" ? userActiveFundsCount[uId] || 1 : 1,
       current_balance: realBalance,
       spent_amount: isMultiActivePool ? poolSpent : individualSpent,
       is_pool: isMultiActivePool,

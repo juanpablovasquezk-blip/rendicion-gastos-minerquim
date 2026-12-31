@@ -16,6 +16,7 @@ interface CloseFundModalProps {
     pool_total_delivered?: number;
     pool_total_spent?: number;
     is_pool?: boolean;
+    pool_count?: number;
   };
   userPendingReimbursementsTotal?: number;
 }
@@ -28,6 +29,7 @@ export function CloseFundModal({ fund, userPendingReimbursementsTotal = 0 }: Clo
   const router = useRouter();
 
   const isPool = Boolean(fund.is_pool);
+  const poolCount = Number(fund.pool_count || 1);
   const initial = isPool && fund.pool_total_delivered !== undefined ? fund.pool_total_delivered : Number(fund.initial_amount || 0);
   const rendered = isPool && fund.pool_total_spent !== undefined ? fund.pool_total_spent : (initial - Number(fund.current_balance || 0));
   const balance = initial - rendered;
@@ -71,7 +73,9 @@ export function CloseFundModal({ fund, userPendingReimbursementsTotal = 0 }: Clo
       >
         <ShieldCheck size={14} />
         {hasNegativeBalance
-          ? `Liquidar y Reembolsar (+${formatClp(deficitAmount)})`
+          ? isPool
+            ? `Liquidar ${poolCount} Fondos y Reembolsar (+${formatClp(deficitAmount)})`
+            : `Liquidar y Reembolsar (+${formatClp(deficitAmount)})`
           : isPool
           ? "Cerrar Bolsa de Fondos"
           : "Cerrar Fondo"}
@@ -146,14 +150,16 @@ export function CloseFundModal({ fund, userPendingReimbursementsTotal = 0 }: Clo
                     <span>Saldo a tu favor por gastar más de lo entregado ({formatClp(deficitAmount)})</span>
                   </div>
                   <p className="text-[12px] leading-relaxed">
-                    Al confirmar el cierre de este fondo:
+                    {isPool
+                      ? `Al confirmar se cierran juntos tus ${poolCount} fondos activos (no hay que cerrarlos uno por uno):`
+                      : "Al confirmar el cierre de este fondo:"}
                   </p>
                   <ul className="space-y-1.5 text-[11px] list-disc list-inside">
                     <li>
-                      Se creará automáticamente un <strong>Reembolso a tu favor por {formatClp(deficitAmount)}</strong> listo directamente para que Gerencia General te haga la transferencia.
+                      Se creará automáticamente {isPool ? "un único " : "un "}<strong>Reembolso a tu favor por {formatClp(deficitAmount)}</strong> listo directamente para que Gerencia General te haga la transferencia.
                     </li>
                     <li>
-                      El fondo quedará <strong>Cerrado y archivado</strong>, saliendo de tus fondos activos.
+                      {isPool ? "Todos los fondos quedarán " : "El fondo quedará "}<strong>Cerrado{isPool ? "s" : ""} y archivado{isPool ? "s" : ""}</strong>, saliendo de tus fondos activos.
                     </li>
                   </ul>
                 </div>
